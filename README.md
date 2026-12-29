@@ -38,13 +38,19 @@ I'm still figuring things out, building along the way, and having fun with it.
 
 ---
 
-## 📊 GitHub Activity
+## 🎮 Enter the Arcade
 
 <div align="center">
 
-<img width="100%" alt="GitHub contribution activity" src="https://ghchart.rshah.org/2f81f7/harshyad24" />
+<a href="https://harshyad24.github.io/arcade/">
+  <img src="https://img.shields.io/badge/▶_PLAY_SYSTEM_BREAKER-07111b?style=for-the-badge&logo=github&logoColor=62e8ff&labelColor=102536" alt="Play System Breaker" />
+</a>
+
+**One human. One mini AI. One corporate machine.**
 
 </div>
+
+A tiny action-platformer where I team up with MINI to fight rogue machines, hack control systems, and free people from a corporate AI.
 
 <div align="center">
 
