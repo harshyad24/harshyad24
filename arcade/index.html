@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111b">
+<title>SYSTEM BREAKER — Harsh Arcade</title>
+<style>
+:root{color-scheme:dark;--cyan:#62e8ff;--red:#ff526c;--ink:#07111b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0%,#142c40,#05090f 70%);color:#eafaff;font:15px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;min-height:100vh;display:grid;place-items:center;padding:22px}
+.shell{width:min(100%,1040px)}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px}.brand{letter-spacing:.18em;font-weight:900}.brand b{color:var(--cyan)}.tag{font-size:11px;color:#8ca8b7;letter-spacing:.12em}
+.frame{position:relative;border:1px solid #31566b;border-radius:14px;overflow:hidden;background:#08131f;box-shadow:0 0 50px #36cfff18,0 20px 80px #0009}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:none}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#030912d9;padding:24px;text-align:center}.panel{max-width:580px}.eyebrow{color:var(--cyan);letter-spacing:.25em;font-size:11px}.panel h1{font-size:clamp(32px,7vw,64px);line-height:1;margin:12px 0;color:#f3fcff;text-shadow:0 0 24px #4ce3ff66}.panel p{color:#b7ced8}.btn{border:1px solid var(--cyan);background:#0d2938;color:#dffaff;padding:12px 24px;border-radius:7px;font:inherit;font-weight:800;letter-spacing:.12em;cursor:pointer}.btn:hover{background:#16445a}.hint{font-size:12px;color:#8299a8;margin-top:14px}
+.hud{position:absolute;left:14px;right:14px;top:12px;display:flex;justify-content:space-between;gap:12px;pointer-events:none;font-size:12px;text-shadow:0 2px 5px #000}.hud strong{color:var(--cyan)}.hud .right{text-align:right}
+.below{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:#8299a8;font-size:11px;margin-top:12px}.below b{color:#d7f6ff}
+.touch{display:none;justify-content:space-between;gap:12px;margin-top:12px}.pad{display:flex;gap:8px}.touch button{background:#102536;border:1px solid #31566b;color:#dffaff;border-radius:8px;padding:12px 16px;font:inherit;touch-action:none}
+@media(max-width:700px){body{padding:10px}.top{align-items:flex-start}.tag{max-width:140px;text-align:right}.touch{display:flex}.below{font-size:10px}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <div class="top"><div class="brand">HARSH <b>ARCADE</b></div><div class="tag">A HUMAN + A SMALL AI AGAINST A BIG SYSTEM</div></div>
+  <div class="frame">
+    <canvas id="game" width="960" height="540" aria-label="System Breaker game"></canvas>
+    <div class="hud"><div>HP <strong id="hp">♥♥♥</strong><br>RESCUED <strong id="rescued">0</strong>/3</div><div class="right">SCORE <strong id="score">0000</strong><br>MINI <strong id="mini">ONLINE</strong></div></div>
+    <div class="overlay" id="intro"><div class="panel"><div class="eyebrow">MISSION 01 // THE CITY IS NOT YOURS</div><h1>SYSTEM<br>BREAKER</h1><p>The corporate AI has taken control of the city. Fight its security bots, hack the control nodes and free the people under its signal.</p><button class="btn" id="start">START MISSION</button><div class="hint">A / D or ← / → MOVE · SPACE JUMP · J FIRE · E HACK</div></div></div>
+    <div class="overlay" id="end" hidden><div class="panel"><div class="eyebrow" id="endtag">MISSION REPORT</div><h1 id="endtitle">SYSTEM RESTORED</h1><p id="endcopy">You broke the signal.</p><button class="btn" id="again">PLAY AGAIN</button></div></div>
+  </div>
+  <div class="touch">
+    <div class="pad"><button data-key="ArrowLeft">◀</button><button data-key="ArrowRight">▶</button><button data-key="Space">JUMP</button></div>
+    <div class="pad"><button data-key="KeyJ">FIRE</button><button data-key="KeyE">HACK</button></div>
+  </div>
+  <div class="below"><span><b>OBJECTIVE:</b> rescue 3 citizens and disable the control core.</span><span>MINI // YOUR SUPPORT AI <b>● ONLINE</b></span></div>
+</main>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),W=c.width,H=c.height;
+const $=id=>document.getElementById(id),keys={},ground=448;
+let state='intro',player,mini,enemies,bullets,enemyShots,civilians,nodes,particles,score,rescued,frame,shake;
+const platforms=[{x:0,y:ground,w:W,h:92},{x:205,y:350,w:145,h:15},{x:500,y:300,w:150,h:15},{x:750,y:365,w:130,h:15}];
+function reset(){player={x:75,y:390,vx:0,vy:0,w:28,h:48,hp:3,face:1,on:false,inv:0,cool:0};mini={x:42,y:360};enemies=[{x:330,y:ground-38,hp:2,dir:-1},{x:590,y:ground-38,hp:2,dir:1},{x:820,y:ground-38,hp:2,dir:-1},{x:690,y:262,hp:2,dir:-1}];bullets=[];enemyShots=[];civilians=[{x:420,y:ground-34,free:false},{x:710,y:ground-34,free:false},{x:875,y:ground-34,free:false}];nodes=[{x:470,y:ground-42,active:false},{x:905,y:ground-42,active:false}];particles=[];score=0;rescued=0;frame=0;shake=0;updateHud()}
+function updateHud(){$('hp').textContent='♥'.repeat(Math.max(0,player.hp))+'·'.repeat(3-Math.max(0,player.hp));$('rescued').textContent=rescued;$('score').textContent=String(score).padStart(4,'0');$('mini').textContent=mini.disabled?'LOW POWER':'ONLINE'}
+function rect(x,y,w,h,col){ctx.fillStyle=col;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function text(t,x,y,size,col='#dffaff'){ctx.font='bold '+size+'px monospace';ctx.fillStyle=col;ctx.fillText(t,x,y)}
+function burst(x,y,col,n=9){for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-.5)*5,vy:(Math.random()-.7)*5,life:24,col})}
+function drawBg(){let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a1a2b');g.addColorStop(1,'#101d2a');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ for(let i=0;i<15;i++){let x=i*75-(frame*.25%75),h=100+(i*47%160);rect(x,ground-h,55,h,'#10283a');for(let yy=ground-h+14;yy<ground-20;yy+=22)for(let xx=x+10;xx<x+48;xx+=18)rect(xx,yy,5,7,(i+Math.floor(yy/22))%3?'#24485a':'#163548')}
+ rect(0,ground,W,H-ground,'#182c38');rect(0,ground,W,5,'#4bdcf5');for(let x=0;x<W;x+=48)rect(x,ground+28,24,2,'#294b5b');
+ // distant corporate tower
+ rect(690,90,170,ground-90,'#142c40');rect(705,105,140,4,'#ff526c');text('OMNI',738,140,19,'#ff7182');rect(770,165,12,130,'#f34c68');
+}
+function drawPlayer(){let p=player;if(p.inv>0&&frame%5<2)return; // boots, jacket, head
+ rect(p.x+5,p.y+37,8,11,'#182330');rect(p.x+17,p.y+37,8,11,'#182330');rect(p.x+3,p.y+13,23,27,'#247a91');rect(p.x+7,p.y+2,17,15,'#d9a783');rect(p.x+5,p.y,20,6,'#202b39');rect(p.x+10,p.y+8,3,3,'#07111b');rect(p.x+19,p.y+8,3,3,'#07111b');rect(p.x+(p.face>0?24:-3),p.y+20,8,7,'#d5e7ed');rect(p.x+4,p.y+26,23,4,'#62e8ff');}
+function drawMini(){let x=mini.x,y=mini.y;ctx.fillStyle='#62e8ff';ctx.beginPath();ctx.arc(x,y,14,0,Math.PI*2);ctx.fill();ctx.fillStyle='#0a2332';ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fill();rect(x-5,y-3,10,5,'#8ff5ff');rect(x-3,y+12,6,5,'#62e8ff');}
+function drawEnemy(e){rect(e.x,e.y+8,30,27,'#762f43');rect(e.x+4,e.y,22,17,'#a33e55');rect(e.x+8,e.y+6,5,5,'#ffbdc7');rect(e.x+19,e.y+6,5,5,'#ffbdc7');rect(e.x+3,e.y+34,7,5,'#283442');rect(e.x+21,e.y+34,7,5,'#283442');rect(e.x+10,e.y+23,12,3,'#ff526c');}
+function drawCivilian(v){rect(v.x,v.y+9,19,25,v.free?'#267d68':'#805e42');rect(v.x+3,v.y,14,12,'#d6b08c');rect(v.x+6,v.y+5,3,3,'#15202b');rect(v.x+12,v.y+5,3,3,'#15202b');if(!v.free){rect(v.x-3,v.y-10,25,3,'#ff526c');text('LOCKED',v.x-10,v.y-17,9,'#ff8390')}else{text('FREE!',v.x-3,v.y-12,9,'#74ffc8')}}
+function drawNode(n){rect(n.x,n.y,22,38,n.active?'#1e987e':'#873c50');rect(n.x+4,n.y+6,14,12,n.active?'#8effd1':'#ff526c');rect(n.x+8,n.y+21,6,12,'#172735');}
+function draw(){ctx.save();if(shake)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);drawBg();platforms.slice(1).forEach(p=>{rect(p.x,p.y,p.w,p.h,'#294b5e');rect(p.x,p.y,p.w,3,'#62e8ff')});nodes.forEach(drawNode);civilians.forEach(drawCivilian);enemies.forEach(drawEnemy);bullets.forEach(b=>rect(b.x,b.y,12,4,'#8ff5ff'));enemyShots.forEach(b=>rect(b.x,b.y,9,4,'#ff526c'));drawMini();drawPlayer();particles.forEach(p=>rect(p.x,p.y,3,3,p.col));ctx.restore();if(state==='play'&&frame%120<55){text('MINI: '+(rescued<3?'Find the signal nodes.':'All civilians safe. Disable the core!'),20,515,13,'#9ed9e8')}}
+function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function hack(){if(player.cool>0)return;player.cool=24;let target=civilians.find(v=>!v.free&&Math.abs(v.x-player.x)<70);let node=nodes.find(n=>!n.active&&Math.abs(n.x-player.x)<70);if(target){target.free=true;rescued++;score+=250;burst(target.x,target.y,'#74ffc8',18);updateHud()}else if(node){node.active=true;score+=150;burst(node.x,node.y,'#62e8ff',18);updateHud()}else{mini.pulse=30}}
+function shoot(){if(player.cool>0)return;player.cool=13;bullets.push({x:player.x+(player.face>0?28:-12),y:player.y+23,vx:player.face*9});}
+function damage(){if(player.inv>0)return;player.hp--;player.inv=75;shake=8;burst(player.x+12,player.y+20,'#ff526c');updateHud();if(player.hp<=0)finish(false)}
+function finish(win){state='end';$('end').hidden=false;$('endtag').textContent=win?'MISSION COMPLETE':'SIGNAL LOST';$('endtitle').textContent=win?'SYSTEM OVERRIDDEN':'REBOOT REQUIRED';$('endcopy').textContent=win?'You freed the citizens and broke the control network. MINI is already scanning the next system.':'The corporate security network overwhelmed you. MINI saved your mission data. Try again.'}
+function update(){if(state!=='play')return;frame++;if(player.inv)player.inv--;if(player.cool)player.cool--;if(shake)shake*=.8;
+ let left=keys.ArrowLeft||keys.KeyA,right=keys.ArrowRight||keys.KeyD;
+ player.vx=left?-3.5:right?3.5:0;if(left)player.face=-1;if(right)player.face=1;player.x=Math.max(0,Math.min(W-player.w,player.x+player.vx));
+ if((keys.Space||keys.ArrowUp||keys.KeyW)&&player.on){player.vy=-11;player.on=false}
+ player.vy=Math.min(12,player.vy+.55);player.y+=player.vy;player.on=false;
+ platforms.forEach(p=>{if(player.x+player.w>p.x&&player.x<p.x+p.w&&player.y+player.h>=p.y&&player.y+player.h<=p.y+18&&player.vy>=0){player.y=p.y-player.h;player.vy=0;player.on=true}});
+ if(player.y>H)damage(),player.y=ground-player.h;
+ if(keys.KeyJ)shoot();if(keys.KeyE)hack();
+ mini.x+=(player.x-28-mini.x)*.08;mini.y+=(player.y-20+Math.sin(frame*.08)*8-mini.y)*.1;
+ enemies.forEach(e=>{e.x+=e.dir*.65;if(e.x<220||e.x>W-50)e.dir*=-1;if(frame%100===0&&Math.abs(e.x-player.x)<300)enemyShots.push({x:e.x,y:e.y+20,vx:e.x>player.x?-3:3})});
+ bullets.forEach(b=>{b.x+=b.vx;enemies.forEach(e=>{if(b.x<e.x+30&&b.x+12>e.x&&b.y<e.y+38&&b.y+4>e.y){e.hp--;b.dead=true;burst(b.x,b.y,'#8ff5ff',5);if(e.hp<=0){e.dead=true;score+=100;burst(e.x,e.y,'#ff526c',14);updateHud()}}})});
+ bullets=bullets.filter(b=>!b.dead&&b.x>-20&&b.x<W+20);enemies=enemies.filter(e=>!e.dead);
+ enemyShots.forEach(b=>{b.x+=b.vx;if(overlap({x:b.x,y:b.y,w:9,h:4},{x:player.x,y:player.y,w:player.w,h:player.h})){b.dead=true;damage()}});
+ enemyShots=enemyShots.filter(b=>!b.dead&&b.x>-20&&b.x<W+20);
+ enemies.forEach(e=>{if(overlap({x:e.x,y:e.y,w:30,h:38},{x:player.x,y:player.y,w:player.w,h:player.h}))damage()});
+ particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.life--});particles=particles.filter(p=>p.life>0);
+ $('score').textContent=String(score).padStart(4,'0');
+ if(rescued===3&&nodes.every(n=>n.active)&&enemies.length===0)finish(true);
+ if(frame>4200&&rescued===3&&nodes.every(n=>n.active))finish(true);
+}
+function loop(){update();draw();requestAnimationFrame(loop)}
+function start(){reset();state='play';$('intro').hidden=true;$('end').hidden=true}
+$('start').addEventListener('click',start);$('again').addEventListener('click',start);
+window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.code==='KeyE')hack()});
+window.addEventListener('keyup',e=>keys[e.code]=false);
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;if(k==='KeyE')hack()});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+reset();loop();
+})();
+</script>
+</body>
+</html>
